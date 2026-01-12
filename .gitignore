@@ -1,0 +1,50 @@
+# Python 虚拟环境
+k-trainer/venv/
+k-trainerAgent-api/venv/
+venv/
+env/
+ENV/
+
+# Node.js 依赖
+k-trainer/frontend/node_modules/
+node_modules/
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 日志
+*.log
+logs/
+
+# 环境变量
+.env
+.env.local
+
+# 模型和数据集
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+models/
+datasets/
+outputs/
+
+# 数据库
+*.db
+*.sqlite
+*.sqlite3

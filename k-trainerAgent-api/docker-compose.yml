@@ -1,0 +1,108 @@
+version: '3.8'
+
+services:
+  # Main application
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: k-trainer-agent
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://ktrainer:password@postgres:5432/ktrainer_db
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/1
+      - CELERY_RESULT_BACKEND=redis://redis:6379/2
+      - MINIO_ENDPOINT=minio:9000
+    env_file:
+      - .env
+    volumes:
+      - ./app:/app/app
+      - ./data:/data/k-trainer
+      - ./logs:/app/logs
+    depends_on:
+      - postgres
+      - redis
+      - minio
+    restart: unless-stopped
+    networks:
+      - k-trainer-network
+
+  # Celery worker
+  celery-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: k-trainer-celery
+    command: celery -A app.core.celery worker --loglevel=info
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://ktrainer:password@postgres:5432/ktrainer_db
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/1
+      - CELERY_RESULT_BACKEND=redis://redis:6379/2
+    env_file:
+      - .env
+    volumes:
+      - ./app:/app/app
+      - ./data:/data/k-trainer
+    depends_on:
+      - redis
+      - postgres
+    restart: unless-stopped
+    networks:
+      - k-trainer-network
+
+  # PostgreSQL database
+  postgres:
+    image: postgres:15-alpine
+    container_name: k-trainer-postgres
+    environment:
+      - POSTGRES_USER=ktrainer
+      - POSTGRES_PASSWORD=password
+      - POSTGRES_DB=ktrainer_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+    networks:
+      - k-trainer-network
+
+  # Redis for Celery
+  redis:
+    image: redis:7-alpine
+    container_name: k-trainer-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    networks:
+      - k-trainer-network
+
+  # MinIO for object storage
+  minio:
+    image: minio/minio:latest
+    container_name: k-trainer-minio
+    command: server /data --console-address ":9001"
+    environment:
+      - MINIO_ROOT_USER=minioadmin
+      - MINIO_ROOT_PASSWORD=minioadmin
+    volumes:
+      - minio_data:/data
+    ports:
+      - "9000:9000"
+      - "9001:9001"  # MinIO Console
+    restart: unless-stopped
+    networks:
+      - k-trainer-network
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+
+networks:
+  k-trainer-network:
+    driver: bridge
